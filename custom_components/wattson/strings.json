@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Wattson",
+        "description": "Enter your Wattson API details. You can find your API token in the Wattson app under Settings.",
+        "data": {
+          "api_url": "API URL",
+          "api_token": "API Token (from Wattson app)"
+        }
+      },
+      "reconfigure": {
+        "title": "Update Wattson connection",
+        "description": "Update your Wattson API URL or token.",
+        "data": {
+          "api_url": "API URL",
+          "api_token": "API Token (from Wattson app)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to Wattson. Check your API URL and token."
+    },
+    "abort": {
+      "reconfigure_successful": "Wattson connection updated successfully."
+    }
+  }
+}

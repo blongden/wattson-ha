@@ -1,0 +1,12 @@
+{
+  "domain": "wattson",
+  "name": "Wattson Smart Energy",
+  "codeowners": ["@blongden"],
+  "config_flow": true,
+  "documentation": "https://github.com/blongden/wattson-ha",
+  "issue_tracker": "https://github.com/blongden/wattson-ha/issues",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "requirements": ["aiohttp>=3.9"],
+  "version": "0.1.1"
+}
