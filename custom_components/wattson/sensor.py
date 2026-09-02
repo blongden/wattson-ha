@@ -42,7 +42,9 @@ async def async_setup_entry(
     for device_key, device_data in data.get("devices", {}).items():
         device = device_data.get("device", {})
         name = device.get("display_name", device_key)
-        is_battery = device.get("device_type") == "battery"
+        # Inverters with storage report device_type "inverter" + has_battery,
+        # not device_type "battery" — both need the battery energy sensors.
+        is_battery = device.get("device_type") == "battery" or bool(device.get("has_battery"))
 
         entities.extend([
             WattsonDeviceSensor(coordinator, device_key, name, "battery_level",
@@ -125,7 +127,13 @@ class WattsonDeviceSensor(CoordinatorEntity, SensorEntity):
         device_data = data.get("devices", {}).get(self._device_key, {})
         device = device_data.get("device", {})
         charge_state = device.get("charge_state", {})
-        return charge_state.get(self._field)
+        val = charge_state.get(self._field)
+        # Daily energy counters are omitted from the API payload while still
+        # zero; a missing value on an ENERGY sensor would read as "unknown"
+        # and leave gaps in the Energy dashboard. Treat absent as 0.
+        if val is None and self._attr_device_class == SensorDeviceClass.ENERGY:
+            return 0.0
+        return val
 
 
 class WattsonScheduleSensor(CoordinatorEntity, SensorEntity):

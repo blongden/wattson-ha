@@ -53,7 +53,7 @@ class WattsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except Exception:
                 device_data["sessions"] = []
 
-            if device.get("device_type") == "battery":
+            if device.get("device_type") == "battery" or device.get("has_battery"):
                 try:
                     cycles = await self.api.get_trade_cycles(manufacturer, device_id)
                     device_data["trade_cycles"] = cycles
