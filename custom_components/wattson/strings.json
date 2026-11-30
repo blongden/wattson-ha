@@ -6,7 +6,27 @@
         "description": "Enter your Wattson API details. You can find your API token in the Wattson app under Settings.",
         "data": {
           "api_url": "API URL",
-          "api_token": "API Token (from Wattson app)"
+          "api_token": "API Token (from Wattson app)",
+          "push_enabled": "Push data from this Home Assistant to Wattson (e.g. for a battery/inverter linked here)"
+        }
+      },
+      "push": {
+        "title": "Push to Wattson",
+        "description": "Paste the device ID and token from the Wattson app's \"Link Home Assistant\" wizard step, then map the entities that hold your battery/inverter readings.",
+        "data": {
+          "ws_url": "WebSocket URL",
+          "device_id": "Device ID (from Wattson)",
+          "device_token": "Device Token (from Wattson)",
+          "device_type": "Device type",
+          "entity_battery_level": "Battery level entity",
+          "entity_battery_power": "Battery power entity",
+          "invert_battery_power": "Invert battery power sign (check if discharging shows as positive)",
+          "entity_solar_power": "Solar power entity (optional)",
+          "entity_grid_power": "Grid power entity (optional)",
+          "entity_house_power": "House power entity (optional)",
+          "entity_solar_kwh_today": "Solar energy today entity (optional)",
+          "entity_import_kwh_today": "Grid import today entity (optional)",
+          "entity_export_kwh_today": "Grid export today entity (optional)"
         }
       },
       "reconfigure": {

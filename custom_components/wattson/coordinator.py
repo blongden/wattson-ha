@@ -24,43 +24,30 @@ class WattsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch all data from Wattson."""
-        devices = await self.api.get_devices()
+        summary = await self.api.get_summary(self.household_id)
+        if not isinstance(summary, dict):
+            # Older server: it returned the plain device list.
+            return await self._fetch_separately(summary if isinstance(summary, list) else [])
 
-        result: dict[str, Any] = {
-            "devices": {},
-            "energy": None,
+        schedules = summary.get("schedules") or {}
+        return {
+            "devices": {
+                key: {"device": device, "schedule": schedules.get(key) or {}}
+                for key, device in _by_key(summary.get("devices") or [])
+            },
+            "energy": summary.get("energy"),
         }
 
-        # Fetch per-device data
-        for device in devices:
-            manufacturer = device.get("manufacturer", "")
-            device_id = device.get("device_id", "")
-            if not manufacturer or not device_id:
-                continue
+    async def _fetch_separately(self, devices: list[dict]) -> dict[str, Any]:
+        """Fetch each device's schedule and the household energy one by one."""
+        result: dict[str, Any] = {"devices": {}, "energy": None}
 
-            key = f"{manufacturer}/{device_id}"
-            device_data: dict[str, Any] = {"device": device}
-
+        for key, device in _by_key(devices):
             try:
-                schedule = await self.api.get_schedule(manufacturer, device_id)
-                device_data["schedule"] = schedule
+                schedule = await self.api.get_schedule(device["manufacturer"], device["device_id"])
             except Exception:
-                device_data["schedule"] = {}
-
-            try:
-                sessions = await self.api.get_sessions(manufacturer, device_id)
-                device_data["sessions"] = sessions
-            except Exception:
-                device_data["sessions"] = []
-
-            if device.get("device_type") == "battery" or device.get("has_battery"):
-                try:
-                    cycles = await self.api.get_trade_cycles(manufacturer, device_id)
-                    device_data["trade_cycles"] = cycles
-                except Exception:
-                    device_data["trade_cycles"] = []
-
-            result["devices"][key] = device_data
+                schedule = {}
+            result["devices"][key] = {"device": device, "schedule": schedule}
 
         # Fetch household energy (includes price cache)
         if self.household_id:
@@ -70,3 +57,12 @@ class WattsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
 
         return result
+
+
+def _by_key(devices: list[dict]) -> list[tuple[str, dict]]:
+    """Pair each device with its "manufacturer/device_id" key."""
+    return [
+        (f"{d['manufacturer']}/{d['device_id']}", d)
+        for d in devices
+        if d.get("manufacturer") and d.get("device_id")
+    ]

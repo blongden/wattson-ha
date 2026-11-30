@@ -24,10 +24,10 @@ class WattsonAPI:
         if self._session and not self._session.closed:
             await self._session.close()
 
-    async def _get(self, path: str) -> dict[str, Any]:
+    async def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
         await self._ensure_session()
         url = f"{self._base_url}{path}"
-        async with self._session.get(url) as resp:
+        async with self._session.get(url, params=params) as resp:
             resp.raise_for_status()
             return await resp.json()
 
@@ -35,6 +35,17 @@ class WattsonAPI:
         """Get all devices for the authenticated user."""
         data = await self._get("/devices")
         return data if isinstance(data, list) else []
+
+    async def get_summary(self, household_id: str) -> dict[str, Any] | list[dict]:
+        """Get devices, schedules and household energy in one request.
+
+        Servers that don't support the summary ignore the parameters and
+        return the plain device list instead.
+        """
+        params = {"view": "summary"}
+        if household_id:
+            params["household_id"] = household_id
+        return await self._get("/devices", params)
 
     async def get_device(self, manufacturer: str, device_id: str) -> dict:
         """Get a single device."""
@@ -44,16 +55,6 @@ class WattsonAPI:
         """Get device schedule with plan summary."""
         return await self._get(f"/devices/{manufacturer}/{device_id}/schedule")
 
-    async def get_sessions(self, manufacturer: str, device_id: str) -> list[dict]:
-        """Get charging sessions for a device."""
-        data = await self._get(f"/devices/{manufacturer}/{device_id}/sessions")
-        return data if isinstance(data, list) else []
-
     async def get_household_energy(self, household_id: str) -> dict:
         """Get household energy data including price cache."""
         return await self._get(f"/households/{household_id}/energy")
-
-    async def get_trade_cycles(self, manufacturer: str, device_id: str) -> list[dict]:
-        """Get trade cycles for a battery device."""
-        data = await self._get(f"/devices/{manufacturer}/{device_id}/trade-cycles")
-        return data if isinstance(data, list) else []

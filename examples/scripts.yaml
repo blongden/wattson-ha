@@ -1,0 +1,110 @@
+# Example Wattson command scripts.
+#
+# Wattson's Home Assistant push integration never calls a device service
+# directly — when it receives a command (charge_start, hold_start,
+# discharge_start, discharge_stop, charge_stop) it looks for a script named
+# script.wattson_<action> and runs it if it exists, otherwise it logs and
+# skips. That means:
+#   - you only need to define the scripts for the actions you actually want
+#     Wattson to control (e.g. just hold_start, for a pure safety backstop)
+#   - the mapping from "hold_start" to whatever your inverter's Home
+#     Assistant integration actually exposes is entirely up to you — copy
+#     the block below, rename it, and replace the service call with
+#     whatever your integration provides.
+#
+# Merge these into your scripts.yaml (or paste as separate script.* entries
+# via Settings -> Automations & Scenes -> Scripts -> Edit in YAML).
+#
+# The five actions Wattson sends to a battery/inverter device today:
+#   charge_start      — start charging from the grid at full rate
+#   charge_stop        — return to normal self-use/solar mode
+#   hold_start         — stop charging AND discharging (used by both the
+#                        optimizer and the household safety net, which
+#                        forces this whenever an EV is physically charging
+#                        and a battery would otherwise discharge into it —
+#                        this is the one script worth defining even if you
+#                        don't wire up the others)
+#   discharge_start    — force full-rate discharge (arbitrage: sell to grid
+#                        or cover load ahead of a price spike)
+#   discharge_stop     — return to normal self-use/solar mode (same as
+#                        charge_stop for most inverters — many integrations
+#                        only expose one "back to normal" mode)
+
+# --- Generic template -------------------------------------------------
+# Replace the "service:" call in each script with whatever your inverter's
+# Home Assistant integration exposes. Common shapes you'll see across
+# integrations: a "select" entity for work mode (self-use / grid-charge /
+# force-discharge / standby), a "number" entity for charge/discharge power
+# or current, and sometimes plain switches.
+
+script:
+  wattson_hold_start:
+    alias: "Wattson: hold (stop charge and discharge)"
+    sequence:
+      # Example using a work-mode select entity:
+      - service: select.select_option
+        target:
+          entity_id: select.inverter_work_mode
+        data:
+          option: "Standby"     # <- your integration's "do nothing" mode
+
+  wattson_charge_start:
+    alias: "Wattson: charge from grid"
+    sequence:
+      - service: select.select_option
+        target:
+          entity_id: select.inverter_work_mode
+        data:
+          option: "Force Charge"
+      # Optional: if your integration lets you set the charge rate,
+      # set it here too. Wattson doesn't currently pass an amps/kW value
+      # with charge_start — this triggers your own default full-rate charge.
+      # - service: number.set_value
+      #   target:
+      #     entity_id: number.inverter_charge_power
+      #   data:
+      #     value: 3000
+
+  wattson_charge_stop:
+    alias: "Wattson: return to normal (self-use/solar)"
+    sequence:
+      - service: select.select_option
+        target:
+          entity_id: select.inverter_work_mode
+        data:
+          option: "Self Use"
+
+  wattson_discharge_start:
+    alias: "Wattson: force discharge"
+    sequence:
+      - service: select.select_option
+        target:
+          entity_id: select.inverter_work_mode
+        data:
+          option: "Force Discharge"
+
+  wattson_discharge_stop:
+    alias: "Wattson: return to normal (self-use/solar)"
+    sequence:
+      - service: select.select_option
+        target:
+          entity_id: select.inverter_work_mode
+        data:
+          option: "Self Use"
+
+# --- Notes -------------------------------------------------------------
+# - Scripts run with `blocking: false` from Wattson's side — Wattson does
+#   not wait for or check the result. If a service call fails (wrong
+#   entity id, integration offline), it fails silently from Wattson's
+#   point of view. Check Home Assistant's script traces if a command
+#   doesn't seem to be taking effect.
+# - If your integration reports charging status in a way where "self-use"
+#   and "standby" look identical to Wattson (e.g. both show 0 W), that's
+#   fine for the optimizer, but make sure hold_start really does stop
+#   discharge — the household safety net (batteries must never discharge
+#   while an EV charges) depends on it.
+# - You can layer conditions/notifications into any of these scripts
+#   (e.g. only allow discharge_start below a minimum reserve SoC) — Wattson
+#   already enforces MinSoCPct/MaxSoCPct on its own side via the entity
+#   mapping's battery level reading, but a second guard in your own script
+#   costs nothing.
